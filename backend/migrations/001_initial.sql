@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS users (user_id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS sessions (session_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS books (book_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', emoji TEXT NOT NULL DEFAULT '📖', visibility TEXT NOT NULL DEFAULT 'private', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS entries (entry_id TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(book_id) ON DELETE CASCADE, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT 'Other', prep_minutes INTEGER NOT NULL CHECK(prep_minutes>=0), cook_minutes INTEGER NOT NULL CHECK(cook_minutes>=0), servings INTEGER NOT NULL CHECK(servings>0), image_url TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS ingredients (ingredient_id TEXT PRIMARY KEY, entry_id TEXT NOT NULL REFERENCES entries(entry_id) ON DELETE CASCADE, position INTEGER NOT NULL, quantity TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, UNIQUE(entry_id,position));
+CREATE TABLE IF NOT EXISTS steps (step_id TEXT PRIMARY KEY, entry_id TEXT NOT NULL REFERENCES entries(entry_id) ON DELETE CASCADE, position INTEGER NOT NULL, instruction TEXT NOT NULL, UNIQUE(entry_id,position));
+CREATE TABLE IF NOT EXISTS favorites (user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE, entry_id TEXT NOT NULL REFERENCES entries(entry_id) ON DELETE CASCADE, PRIMARY KEY(user_id,entry_id));
+CREATE INDEX IF NOT EXISTS books_owner ON books(owner_id);
+CREATE INDEX IF NOT EXISTS entries_book ON entries(book_id);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);

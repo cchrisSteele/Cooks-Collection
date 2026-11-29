@@ -8,7 +8,7 @@ type RecipeResponse = Recipe | { recipe: Recipe };
 type BookListResponse = RecipeBook[] | { books: RecipeBook[] };
 type RecipeListResponse = Recipe[] | { recipes: Recipe[] };
 
-/** The Flask API is NOT included. Expect secure HTTP-only cookie sessions. */
+/** Flask API with HTTP-only cookie sessions. */
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {

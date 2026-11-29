@@ -56,7 +56,7 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
       setReadyToPersist(true); setLoading(false);
       return () => { active = false; };
     }
-    setLoading(true);
+    setBooks([]); setRecipes([]); setLoading(true);
     Promise.all([endpoints.books(), endpoints.recipes()])
       .then(([bookData, recipeData]) => {
         if (!active) return;
@@ -95,6 +95,7 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
       description: values.description?.trim() || '', category: values.category || 'Other',
       prepMinutes: Number(values.prepMinutes) || 0, cookMinutes: Number(values.cookMinutes) || 0,
       servings: Number(values.servings) || 1, imageUrl: values.imageUrl?.trim() || '',
+      subtitle: values.subtitle || '', notes: values.notes || '', ingredientItems: values.ingredientItems,
       ingredients: values.ingredients || [], instructions: values.instructions || [], isFavorite: false,
     };
     const response = mode === 'demo' ? { ...payload, id: makeId(), createdAt: new Date().toISOString() } : await endpoints.createRecipe(payload);

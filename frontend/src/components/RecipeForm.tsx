@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { LoaderCircle, Save } from 'lucide-react';
 import Modal from './Modal';
 import { useRecipes } from '../context/RecipeContext';
-import { splitLines, errorMessage } from '../lib/helpers';
-import type { Recipe } from '../types/models';
+import { errorMessage } from '../lib/helpers';
+import type { Recipe, IngredientItem } from '../types/models';
 
 interface RecipeFormProps {
   bookId: string;
@@ -14,7 +14,7 @@ interface RecipeFormProps {
 interface RecipeFormState {
   title: string; description: string; category: string;
   prepMinutes: number; cookMinutes: number; servings: number;
-  imageUrl: string; ingredients: string; instructions: string;
+  imageUrl: string; subtitle: string; notes: string;
 }
 const CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Dessert', 'Snack', 'Drink', 'Other'];
 
@@ -24,9 +24,10 @@ export default function RecipeForm({ bookId, recipe = null, onClose, onSaved }: 
     category: recipe?.category || 'Dinner', prepMinutes: recipe?.prepMinutes ?? 10,
     cookMinutes: recipe?.cookMinutes ?? 20, servings: recipe?.servings ?? 2,
     imageUrl: recipe?.imageUrl || '',
-    ingredients: (recipe?.ingredients || []).join('\n'),
-    instructions: (recipe?.instructions || []).join('\n'),
+    subtitle: recipe?.subtitle || '', notes: recipe?.notes || '',
   });
+  const [items, setItems] = useState<IngredientItem[]>(recipe?.ingredientItems || recipe?.ingredients.map(name => ({quantity:'', unit:'', name})) || [{quantity:'',unit:'',name:''}]);
+  const [steps, setSteps] = useState<string[]>(recipe?.instructions || ['']);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { createRecipe, updateRecipe } = useRecipes();
@@ -34,12 +35,13 @@ export default function RecipeForm({ bookId, recipe = null, onClose, onSaved }: 
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const ingredients = splitLines(values.ingredients);
-    const instructions = splitLines(values.instructions);
+    const ingredientItems = items.filter(i => i.name.trim());
+    const ingredients = ingredientItems.map(i => [i.quantity,i.unit,i.name].filter(Boolean).join(' '));
+    const instructions = steps.map(s => s.trim()).filter(Boolean);
     if (!ingredients.length || !instructions.length) { setError('Add at least one ingredient and one instruction.'); return; }
     setBusy(true); setError('');
     try {
-      const payload = { ...values, ingredients, instructions, bookId, isFavorite: recipe?.isFavorite ?? false };
+      const payload = { ...values, ingredients, ingredientItems, instructions, bookId, isFavorite: recipe?.isFavorite ?? false };
       if (recipe) {
         await updateRecipe(recipe.id, payload);
         onSaved(recipe.id);
@@ -61,11 +63,19 @@ export default function RecipeForm({ bookId, recipe = null, onClose, onSaved }: 
         <div className="field"><label htmlFor="recipe-cook">Cook (min)</label><input id="recipe-cook" type="number" min="0" max="9999" value={values.cookMinutes} onChange={e => update('cookMinutes', Number(e.target.value))}/></div>
         <div className="field"><label htmlFor="recipe-servings">Servings</label><input id="recipe-servings" type="number" min="1" max="1000" value={values.servings} onChange={e => update('servings', Number(e.target.value))}/></div>
       </div>
-      <div className="field"><label htmlFor="recipe-image">Photo URL (optional)</label><input id="recipe-image" type="url" value={values.imageUrl} onChange={e => update('imageUrl', e.target.value)} placeholder="https://..."/><small>Photo uploads can be added when your backend is connected.</small></div>
-      <div className="form-grid">
-        <div className="field"><label htmlFor="recipe-ingredients">Ingredients <span>*</span></label><textarea id="recipe-ingredients" rows={7} value={values.ingredients} onChange={e => update('ingredients', e.target.value)} placeholder={'1 cup flour\n2 eggs\n½ cup milk'} required/><small>Put each ingredient on a new line.</small></div>
-        <div className="field"><label htmlFor="recipe-instructions">Instructions <span>*</span></label><textarea id="recipe-instructions" rows={7} value={values.instructions} onChange={e => update('instructions', e.target.value)} placeholder={'Preheat the oven.\nMix the ingredients.\nBake until golden.'} required/><small>Put each step on a new line.</small></div>
+      <div className="field"><label htmlFor="recipe-image">Photo URL (optional)</label><input id="recipe-image" type="url" value={values.imageUrl} onChange={e => update('imageUrl', e.target.value)} placeholder="https://..."/><small>Use an existing image URL. Direct uploads are planned.</small></div>
+      <div className="field"><label htmlFor="subtitle">Subtitle</label><input id="subtitle" value={values.subtitle} maxLength={200} onChange={e=>update('subtitle',e.target.value)}/></div>
+      <div className="field"><h3>Ingredients</h3><small>Enter fractions, ranges, or “to taste” in the quantity field.</small>
+        {items.map((item,i)=><div className="ingredient-editor-row" key={i}>
+          {(['quantity','unit','name'] as const).map(k=><input key={k} aria-label={`Ingredient ${i+1} ${k}`} placeholder={k==='name'?'Ingredient':k==='unit'?'Unit':'Qty'} value={item[k]} onChange={e=>setItems(old=>old.map((x,j)=>j===i?{...x,[k]:e.target.value}:x))}/>)}
+          <button type="button" className="button button--outline" aria-label={`Remove ingredient ${i+1}`} onClick={()=>setItems(old=>old.filter((_,j)=>i!==j))}>×</button>
+        </div>)}
+        <button type="button" className="button button--outline" onClick={()=>setItems(old=>[...old,{quantity:'',unit:'',name:''}])}>+ Add ingredient</button>
       </div>
+      <div className="field"><h3>Instructions</h3>{steps.map((step,i)=><div className="step-editor-row" key={i}><label htmlFor={`step-${i}`}>Step {i+1}</label><textarea id={`step-${i}`} rows={3} value={step} onChange={e=>setSteps(old=>old.map((x,j)=>j===i?e.target.value:x))}/><button type="button" className="button button--outline" onClick={()=>setSteps(old=>old.filter((_,j)=>i!==j))}>Remove</button></div>)}
+        <button type="button" className="button button--outline" onClick={()=>setSteps(old=>[...old,''])}>+ Add step</button>
+      </div>
+      <div className="field"><label htmlFor="notes">Cooking notes</label><textarea id="notes" rows={3} value={values.notes} onChange={e=>update('notes',e.target.value)}/></div>
       {error && <p role="alert" className="form-error">{error}</p>}
       <button className="button button--primary button--full" disabled={busy}>{busy ? <LoaderCircle size={18} className="spin"/> : <Save size={18}/>} {recipe ? 'Save changes' : 'Save recipe'}</button>
     </form>

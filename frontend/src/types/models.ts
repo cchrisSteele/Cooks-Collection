@@ -14,6 +14,8 @@ export interface RecipeBook {
   createdAt?: string;
 }
 
+export interface IngredientItem { quantity: string; unit: string; name: string; }
+
 export interface Recipe {
   id: string;
   bookId: string;
@@ -24,6 +26,9 @@ export interface Recipe {
   cookMinutes: number;
   servings: number;
   imageUrl: string;
+  subtitle?: string;
+  notes?: string;
+  ingredientItems?: IngredientItem[];
   ingredients: string[];
   instructions: string[];
   isFavorite: boolean;
